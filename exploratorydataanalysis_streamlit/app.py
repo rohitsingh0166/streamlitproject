@@ -18,21 +18,96 @@ DATA_DIR = BASE_DIR / "data"
 
 st.set_page_config(
     page_title="NYC Citywide Payroll EDA",
-    page_icon="📊",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-# Subtle custom styling for KPI cards and spacing
+# Restrained light editorial palette
+PALETTE = {
+    "primary": "#2563EB",      # Cobalt blue
+    "secondary": "#0EA5E9",    # Sky blue
+    "accent": "#F59E0B",       # Warm amber (overtime)
+    "muted": "#94A3B8",        # Cool slate
+    "sage": "#10B981",         # Soft emerald
+    "ink": "#0F172A",          # Deep slate text
+    "grid": "#E2E8F0",         # Subtle divider/grid
+}
+
+
+def style_fig(fig: go.Figure, height: int | None = None) -> go.Figure:
+    """Apply a clean, light editorial layout to Plotly figures."""
+    fig.update_layout(
+        template="plotly_white",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="#FFFFFF",
+        font=dict(color=PALETTE["ink"], size=12),
+        title_font=dict(size=15, color=PALETTE["ink"]),
+        margin=dict(l=16, r=16, t=48, b=16),
+        legend=dict(
+            bgcolor="rgba(255,255,255,0.8)",
+            bordercolor=PALETTE["grid"],
+            borderwidth=1,
+        ),
+    )
+    fig.update_xaxes(showgrid=False, linecolor=PALETTE["grid"], zeroline=False)
+    fig.update_yaxes(gridcolor=PALETTE["grid"], linecolor=PALETTE["grid"], zeroline=False)
+    if height is not None:
+        fig.update_layout(height=height)
+    return fig
+
+
 st.markdown(
     """
     <style>
-    .block-container { padding-top: 1.5rem; padding-bottom: 2rem; }
+    .stApp {
+        background-color: #F8FAFC;
+        color: #0F172A;
+    }
+    section[data-testid="stSidebar"] {
+        background-color: #FFFFFF;
+        border-right: 1px solid #E2E8F0;
+    }
+    .block-container {
+        padding-top: 2rem;
+        padding-bottom: 2.5rem;
+        max-width: 1360px;
+    }
+    .page-kicker {
+        font-size: 0.78rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #2563EB;
+        margin-bottom: 0.2rem;
+    }
+    .page-subtitle {
+        color: #475569;
+        font-size: 0.96rem;
+        margin-top: -0.35rem;
+        margin-bottom: 1.25rem;
+    }
     div[data-testid="stMetric"] {
-        background-color: rgba(28, 131, 225, 0.06);
-        border: 1px solid rgba(28, 131, 225, 0.18);
-        border-radius: 10px;
-        padding: 12px 16px;
+        background-color: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        padding: 14px 18px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    div[data-testid="stMetricLabel"] p {
+        color: #64748B;
+        font-size: 0.82rem;
+        font-weight: 500;
+    }
+    div[data-testid="stMetricValue"] {
+        color: #0F172A;
+        font-weight: 600;
+    }
+    button[data-baseweb="tab"] {
+        font-weight: 500;
+        color: #475569;
+    }
+    button[data-baseweb="tab"][aria-selected="true"] {
+        color: #2563EB;
     }
     </style>
     """,
@@ -75,15 +150,19 @@ def main() -> None:
     metadata, agency_df, title_df, tenure_df, top_earners_df, sample_df = load_data()
 
     # Header
-    st.title("📊 NYC Citywide Payroll — Exploratory Data Analysis")
-    st.caption(
-        f"Exploring **{metadata['total_rows']:,}** municipal payroll records across "
-        f"**Fiscal Years {min(metadata['fiscal_years'])}–{max(metadata['fiscal_years'])}** "
-        f"({metadata['unique_agencies']} agencies, {metadata['unique_titles']:,} job titles)."
+    st.markdown('<div class="page-kicker">Municipal Workforce Analytics</div>', unsafe_allow_html=True)
+    st.title("NYC Citywide Payroll Explorer")
+    st.markdown(
+        f'<div class="page-subtitle">'
+        f'Analysis of {metadata["total_rows"]:,} payroll records across Fiscal Years '
+        f'{min(metadata["fiscal_years"])}–{max(metadata["fiscal_years"])} '
+        f'({metadata["unique_agencies"]} agencies, {metadata["unique_titles"]:,} job titles).'
+        f"</div>",
+        unsafe_allow_html=True,
     )
 
     # Sidebar Filters
-    st.sidebar.header("🔎 Global Filters")
+    st.sidebar.header("Filters")
 
     all_years = sorted(agency_df["Fiscal Year"].unique().tolist())
     selected_years = st.sidebar.multiselect(
@@ -107,7 +186,7 @@ def main() -> None:
 
     all_agencies = sorted(agency_df["Agency Name"].unique().tolist())
     selected_agencies = st.sidebar.multiselect(
-        "Filter Specific Agencies (optional)",
+        "Specific Agencies (optional)",
         options=all_agencies,
         default=[],
         help="Leave empty to include all agencies.",
@@ -148,7 +227,6 @@ def main() -> None:
     total_records = int(filtered_ag["employee_count"].sum())
     total_pay = float(filtered_ag["sum_total_pay"].sum())
     total_ot = float(filtered_ag["sum_ot_paid"].sum())
-    total_reg = float(filtered_ag["sum_regular_gross"].sum())
     avg_pay = total_pay / total_records if total_records else 0.0
     ot_share = (total_ot / total_pay * 100) if total_pay else 0.0
     active_agencies = filtered_ag["Agency Name"].nunique()
@@ -160,16 +238,16 @@ def main() -> None:
     k4.metric("Total Overtime Paid", fmt_currency(total_ot), f"{ot_share:.1f}% of total")
     k5.metric("Active Agencies", f"{active_agencies}")
 
-    st.divider()
+    st.write("")
 
     # Navigation Tabs
     tab_overview, tab_agency, tab_titles, tab_dist, tab_quality = st.tabs(
         [
-            "📈 Overview & Trends",
-            "🏛️ Agency & Boroughs",
-            "💼 Job Titles & Top Earners",
-            "📐 Distributions & Tenure",
-            "🧹 Data Quality & Methodology",
+            "Overview & Trends",
+            "Agencies & Boroughs",
+            "Job Titles & Top Earners",
+            "Distributions & Tenure",
+            "Data Quality",
         ]
     )
 
@@ -212,12 +290,12 @@ def main() -> None:
                 x="Fiscal Year Str",
                 y="Amount ($)",
                 color="Pay Component",
-                title="Annual Payroll Composition by Fiscal Year",
+                title="Annual Payroll Composition",
                 barmode="stack",
-                color_discrete_sequence=["#1f77b4", "#ff7f0e", "#2ca02c"],
+                color_discrete_sequence=[PALETTE["primary"], PALETTE["accent"], PALETTE["sage"]],
             )
             fig_stack.update_layout(xaxis_title="Fiscal Year", legend_title="")
-            st.plotly_chart(fig_stack, use_container_width=True)
+            st.plotly_chart(style_fig(fig_stack), use_container_width=True)
 
         with c2:
             fig_hc = go.Figure()
@@ -226,7 +304,7 @@ def main() -> None:
                     x=yearly["Fiscal Year Str"],
                     y=yearly["headcount"],
                     name="Payroll Records",
-                    marker_color="#4c78a8",
+                    marker_color="#93C5FD",
                     yaxis="y",
                 )
             )
@@ -236,19 +314,19 @@ def main() -> None:
                     y=yearly["avg_pay"],
                     name="Avg Total Pay ($)",
                     mode="lines+markers",
-                    marker=dict(size=9, color="#e45756"),
-                    line=dict(width=3, color="#e45756"),
+                    marker=dict(size=8, color=PALETTE["primary"]),
+                    line=dict(width=2.5, color=PALETTE["primary"]),
                     yaxis="y2",
                 )
             )
             fig_hc.update_layout(
-                title="Headcount vs Average Total Compensation",
+                title="Headcount vs. Average Compensation",
                 xaxis_title="Fiscal Year",
                 yaxis=dict(title="Payroll Records"),
-                yaxis2=dict(title="Avg Total Pay ($)", overlaying="y", side="right"),
+                yaxis2=dict(title="Avg Total Pay ($)", overlaying="y", side="right", showgrid=False),
                 legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
             )
-            st.plotly_chart(fig_hc, use_container_width=True)
+            st.plotly_chart(style_fig(fig_hc), use_container_width=True)
 
         c3, c4 = st.columns(2)
         with c3:
@@ -267,7 +345,7 @@ def main() -> None:
                 color_continuous_scale="Blues",
                 labels={"headcount": "Records", "total_pay": "Total Pay ($)"},
             )
-            st.plotly_chart(fig_pb, use_container_width=True)
+            st.plotly_chart(style_fig(fig_pb), use_container_width=True)
 
         with c4:
             status_df = (
@@ -279,21 +357,22 @@ def main() -> None:
                 status_df,
                 names="Leave Status as of June 30",
                 values="headcount",
-                hole=0.45,
+                hole=0.52,
                 title="Workforce Share by Leave Status (June 30)",
+                color_discrete_sequence=["#2563EB", "#60A5FA", "#93C5FD", "#CBD5E1", "#E2E8F0"],
             )
-            st.plotly_chart(fig_st, use_container_width=True)
+            st.plotly_chart(style_fig(fig_st), use_container_width=True)
 
     # ------------------------------------------------------------------
-    # TAB 2: Agency & Boroughs
+    # TAB 2: Agencies & Boroughs
     # ------------------------------------------------------------------
     with tab_agency:
         col_ctrl1, col_ctrl2 = st.columns([1, 2])
         with col_ctrl1:
-            top_n = st.slider("Top N Agencies to Display", min_value=5, max_value=30, value=15)
+            top_n = st.slider("Agencies to Display", min_value=5, max_value=30, value=15)
         with col_ctrl2:
             rank_metric = st.radio(
-                "Rank Agencies By",
+                "Rank By",
                 options=["Total Compensation", "Overtime Paid", "Headcount", "Avg Total Pay"],
                 horizontal=True,
             )
@@ -326,16 +405,15 @@ def main() -> None:
             y="Agency Name",
             orientation="h",
             color="ot_pct",
-            color_continuous_scale="YlOrRd",
-            title=f"Top {top_n} Agencies by {rank_metric} (colored by OT %)",
+            color_continuous_scale="YlOrBr",
+            title=f"Top {top_n} Agencies by {rank_metric} (shaded by Overtime %)",
             labels={
                 sort_col: rank_metric,
                 "ot_pct": "OT Share (%)",
                 "Agency Name": "",
             },
-            height=max(420, top_n * 24),
         )
-        st.plotly_chart(fig_ag, use_container_width=True)
+        st.plotly_chart(style_fig(fig_ag, height=max(420, top_n * 24)), use_container_width=True)
 
         b1, b2 = st.columns(2)
         with b1:
@@ -356,9 +434,9 @@ def main() -> None:
                 color="headcount",
                 title="Top 10 Work Locations by Total Compensation",
                 labels={"total_pay": "Total Pay ($)", "headcount": "Records"},
-                color_continuous_scale="Teal",
+                color_continuous_scale="Blues",
             )
-            st.plotly_chart(fig_boro, use_container_width=True)
+            st.plotly_chart(style_fig(fig_boro), use_container_width=True)
 
         with b2:
             scatter_ag = ag_agg[ag_agg["headcount"] >= 50].copy()
@@ -369,15 +447,15 @@ def main() -> None:
                 size="headcount",
                 color="ot_pct",
                 hover_name="Agency Name",
-                title="Agency Regular Gross vs Overtime Paid (Agencies ≥ 50 records)",
+                title="Agency Regular Gross vs. Overtime Paid (50+ records)",
                 labels={
                     "reg_gross": "Regular Gross Paid ($)",
                     "ot_paid": "Total OT Paid ($)",
                     "ot_pct": "OT %",
                 },
-                color_continuous_scale="OrRd",
+                color_continuous_scale="YlOrBr",
             )
-            st.plotly_chart(fig_ot_sc, use_container_width=True)
+            st.plotly_chart(style_fig(fig_ot_sc), use_container_width=True)
 
     # ------------------------------------------------------------------
     # TAB 3: Job Titles & Top Earners
@@ -414,7 +492,7 @@ def main() -> None:
                 labels={"headcount": "Records", "avg_pay": "Avg Pay ($)", "Title Description": ""},
                 color_continuous_scale="Blues",
             )
-            st.plotly_chart(fig_thc, use_container_width=True)
+            st.plotly_chart(style_fig(fig_thc), use_container_width=True)
 
         with tc2:
             top_titles_pay = title_agg.nlargest(15, "total_pay").sort_values(
@@ -428,11 +506,11 @@ def main() -> None:
                 color="ot_paid",
                 title="Top 15 Job Titles by Total Payroll Spend",
                 labels={"total_pay": "Total Pay ($)", "ot_paid": "OT Paid ($)", "Title Description": ""},
-                color_continuous_scale="Purples",
+                color_continuous_scale="Teal",
             )
-            st.plotly_chart(fig_tpay, use_container_width=True)
+            st.plotly_chart(style_fig(fig_tpay), use_container_width=True)
 
-        st.subheader("🏆 Top Earners Explorer (Top 250 per Fiscal Year)")
+        st.subheader("Top Earners Explorer (Top 250 per Fiscal Year)")
         earner_mask = (
             top_earners_df["Fiscal Year"].isin(selected_years)
             & top_earners_df["Work Location Borough"].isin(selected_boroughs)
@@ -473,7 +551,7 @@ def main() -> None:
             hide_index=True,
         )
         st.download_button(
-            label="⬇️ Download Filtered Top Earners (CSV)",
+            label="Download Filtered Top Earners (CSV)",
             data=earners_view.to_csv(index=False).encode("utf-8"),
             file_name="nyc_payroll_top_earners.csv",
             mime="text/csv",
@@ -484,8 +562,8 @@ def main() -> None:
     # ------------------------------------------------------------------
     with tab_dist:
         st.caption(
-            f"Distribution charts use a stratified sample of **{len(filtered_sample):,}** "
-            "records matching your active filters; Tenure uses exact full-dataset aggregates."
+            f"Distribution charts use a stratified sample of {len(filtered_sample):,} "
+            "records matching your active filters; tenure uses exact full-dataset aggregates."
         )
 
         clip_outliers = st.checkbox(
@@ -509,8 +587,9 @@ def main() -> None:
                     opacity=0.65,
                     title="Total Compensation Distribution",
                     labels={"Total Pay": "Total Pay ($)"},
+                    color_discrete_sequence=["#93C5FD", "#60A5FA", "#3B82F6", "#1D4ED8"],
                 )
-                st.plotly_chart(fig_hist, use_container_width=True)
+                st.plotly_chart(style_fig(fig_hist), use_container_width=True)
 
             with d2:
                 fig_box = px.box(
@@ -520,11 +599,11 @@ def main() -> None:
                     color="Pay Basis",
                     title="Total Pay Distribution by Pay Basis",
                     labels={"Total Pay": "Total Pay ($)"},
+                    color_discrete_sequence=["#2563EB", "#0EA5E9", "#10B981", "#F59E0B"],
                 )
                 fig_box.update_layout(showlegend=False)
-                st.plotly_chart(fig_box, use_container_width=True)
+                st.plotly_chart(style_fig(fig_box), use_container_width=True)
 
-            # OT Hours vs OT Paid scatter
             ot_samp = plot_samp[plot_samp["OT Hours"] > 0].head(5000)
             if not ot_samp.empty:
                 fig_ot_hrs = px.scatter(
@@ -533,10 +612,11 @@ def main() -> None:
                     y="Total OT Paid",
                     color="Pay Basis",
                     opacity=0.55,
-                    title="Overtime Hours vs Total Overtime Paid (Sample)",
+                    title="Overtime Hours vs. Total Overtime Paid (Sample)",
                     labels={"OT Hours": "Overtime Hours", "Total OT Paid": "Total OT Paid ($)"},
+                    color_discrete_sequence=["#2563EB", "#0EA5E9", "#10B981", "#F59E0B"],
                 )
-                st.plotly_chart(fig_ot_hrs, use_container_width=True)
+                st.plotly_chart(style_fig(fig_ot_hrs), use_container_width=True)
 
         # Tenure Summary (exact)
         ten_filtered = tenure_df[tenure_df["Fiscal Year"].isin(selected_years)]
@@ -564,9 +644,9 @@ def main() -> None:
                 color="avg_pay",
                 title="Workforce Headcount by Tenure Bucket",
                 labels={"headcount": "Records", "avg_pay": "Avg Pay ($)"},
-                color_continuous_scale="Viridis",
+                color_continuous_scale="Blues",
             )
-            st.plotly_chart(fig_ten_hc, use_container_width=True)
+            st.plotly_chart(style_fig(fig_ten_hc), use_container_width=True)
 
         with t2:
             fig_ten_pay = px.line(
@@ -577,7 +657,8 @@ def main() -> None:
                 title="Average Total Compensation by Employee Tenure",
                 labels={"avg_pay": "Avg Total Pay ($)"},
             )
-            st.plotly_chart(fig_ten_pay, use_container_width=True)
+            fig_ten_pay.update_traces(line=dict(color=PALETTE["primary"], width=2.5), marker=dict(size=8))
+            st.plotly_chart(style_fig(fig_ten_pay), use_container_width=True)
 
     # ------------------------------------------------------------------
     # TAB 5: Data Quality & Methodology
@@ -587,13 +668,13 @@ def main() -> None:
         st.markdown(
             """
             - **Source**: NYC Citywide Payroll Data (`Citywide_Payroll_Data__Fiscal_Year_.csv`, ~414 MB uncompressed).
-            - **Scale**: **2,194,488** rows across **16** columns (Fiscal Years 2014–2017).
+            - **Scale**: 2,194,488 rows across 16 columns (Fiscal Years 2014–2017).
             - **Cleaning Applied**:
               - Stripped `$` and `,` from currency columns (`Base Salary`, `Regular Gross Paid`, `Total OT Paid`, `Total Other Pay`) and cast to numeric.
-              - Normalized inconsistent whitespace & casing in `Work Location Borough` (e.g., `'BRONX        '`, `'Bronx'` → `'BRONX'`) and `Pay Basis` (e.g., `' per Annum'` → `'per Annum'`).
-              - Imputed missing `Work Location Borough` (`506,214` nulls) and `Title Description` (`21` nulls) as `'UNKNOWN'`.
+              - Normalized inconsistent whitespace & casing in `Work Location Borough` (e.g., `'BRONX        '`, `'Bronx'` -> `'BRONX'`) and `Pay Basis` (e.g., `' per Annum'` -> `'per Annum'`).
+              - Imputed missing `Work Location Borough` (506,214 nulls) and `Title Description` (21 nulls) as `'UNKNOWN'`.
               - Derived `Total Pay = Regular Gross Paid + Total OT Paid + Total Other Pay` and `Tenure Bucket` from `Agency Start Date`.
-            - **Cloud Optimization**: Pre-aggregated and stratified-sampled into **< 2 MB** of Parquet files under `data/` so the app runs within Streamlit Community Cloud's 1 GB RAM limit.
+            - **Cloud Optimization**: Pre-aggregated and stratified-sampled into < 2 MB of Parquet files under `data/` so the app runs within Streamlit Community Cloud's 1 GB RAM limit.
             """
         )
 
@@ -613,9 +694,9 @@ def main() -> None:
                 orientation="h",
                 title="Missing Values in Raw Dataset (Before Cleaning)",
                 color="Missing Values",
-                color_continuous_scale="Reds",
+                color_continuous_scale="Oranges",
             )
-            st.plotly_chart(fig_nulls, use_container_width=True)
+            st.plotly_chart(style_fig(fig_nulls), use_container_width=True)
 
 
 if __name__ == "__main__":
