@@ -1,0 +1,29 @@
+{
+  "total_rows": 2194488,
+  "fiscal_years": [
+    2014,
+    2015,
+    2016,
+    2017
+  ],
+  "unique_agencies": 163,
+  "unique_titles": 1639,
+  "raw_null_counts": {
+    "Fiscal Year": 0,
+    "Agency Name": 0,
+    "Last Name": 942,
+    "First Name": 952,
+    "Mid Init": 890008,
+    "Agency Start Date": 0,
+    "Work Location Borough": 506214,
+    "Title Description": 21,
+    "Leave Status as of June 30": 0,
+    "Base Salary": 0,
+    "Pay Basis": 0,
+    "Regular Hours": 0,
+    "Regular Gross Paid": 0,
+    "OT Hours": 0,
+    "Total OT Paid": 0,
+    "Total Other Pay": 0
+  }
+}

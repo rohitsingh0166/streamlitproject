@@ -1,0 +1,7 @@
+# Raw dataset is too large/redundant when preprocessed Parquet files are committed
+archive.zip
+*.csv
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
